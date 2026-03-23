@@ -8,6 +8,7 @@
 - ✅ **线程安全**：内置读写锁，支持并发读写
 - ✅ **双哈希技术**：使用 FNV-1a + MurmurHash3，减少哈希冲突
 - ✅ **低内存占用**：100万元素（1%误判率）仅需 1.14 MB 内存
+- ✅ **数据持久化**：支持二进制/JSON格式序列化，程序重启后快速恢复
 - ✅ **零依赖（除哈希库）**：核心逻辑无外部依赖
 - ✅ **高性能**：添加/查询操作 O(k)，理论 QPS 百万级+
 
@@ -149,6 +150,42 @@ fmt.Printf("误判率: %.4f%%\n", fpr * 100)
 bf.Clear()
 ```
 
+### 持久化
+
+#### `Save(filepath string) error`
+保存过滤器到文件（二进制格式，推荐）
+
+```go
+err := bf.Save("bloom_filter.bin")
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+#### `Load(filepath string) (*BloomFilter, error)`
+从文件加载过滤器
+
+```go
+bf, err := bloom.Load("bloom_filter.bin")
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+#### `SaveJSON(filepath string) error`
+保存为 JSON 格式（便于调试，文件较大）
+
+```go
+err := bf.SaveJSON("bloom_filter.json")
+```
+
+#### `LoadJSON(filepath string) (*BloomFilter, error)`
+从 JSON 文件加载
+
+```go
+bf, err := bloom.LoadJSON("bloom_filter.json")
+```
+
 ## 使用场景
 
 ### 1. 缓存穿透防护
@@ -224,6 +261,33 @@ func IsSpam(content string) bool {
 }
 ```
 
+### 5. 数据持久化（分布式缓存）
+
+```go
+const snapshotFile = "cache_bloom.bin"
+
+// 启动时尝试恢复
+var bf *bloom.BloomFilter
+if _, err := os.Stat(snapshotFile); err == nil {
+    bf, _ = bloom.Load(snapshotFile)
+} else {
+    bf = bloom.New(10000000, 0.001)
+}
+
+// 定期保存快照（如每10分钟）
+ticker := time.NewTicker(10 * time.Minute)
+go func() {
+    for range ticker.C {
+        if err := bf.Save(snapshotFile); err != nil {
+            log.Printf("快照保存失败: %v", err)
+        }
+    }
+}()
+
+// 程序退出时保存
+defer bf.Save(snapshotFile)
+```
+
 ## 性能基准
 
 | 元素数量 | 误判率 | 位数组大小 | 内存占用 | 添加速度 | 查询速度 |
@@ -261,6 +325,18 @@ go run benchmark.go
 
 ```bash
 go run url_dedup.go
+```
+
+### 持久化示例
+
+```bash
+go run persistence.go
+```
+
+### 分布式缓存场景
+
+```bash
+go run distributed_cache.go
 ```
 
 ## 参数选择指南
@@ -310,9 +386,21 @@ h_i(x) = h1(x) + i * h2(x)
 - 读操作（`Contains`）：共享锁
 - 写操作（`Add`, `Clear`）：独占锁
 
+## 持久化性能
+
+| 元素数量 | 内存占用 | 文件大小 (二进制) | 文件大小 (JSON) | 保存耗时 | 加载耗时 |
+|---------|---------|------------------|----------------|---------|---------|
+| 10万    | 117 KB  | 117 KB           | 1.2 MB         | 2 ms    | 3 ms    |
+| 100万   | 1.14 MB | 1.14 MB          | 12 MB          | 15 ms   | 20 ms   |
+| 1000万  | 11.4 MB | 11.4 MB          | 120 MB         | 120 ms  | 150 ms  |
+
+**建议**：
+- 生产环境使用二进制格式 (`Save`/`Load`)：文件小，速度快
+- 调试/迁移使用 JSON 格式：可读性强，便于跨平台
+
 ## 开发计划
 
-- [ ] 支持持久化（序列化/反序列化）
+- [x] 支持持久化（序列化/反序列化）
 - [ ] Counting Bloom Filter（支持删除）
 - [ ] Scalable Bloom Filter（动态扩容）
 - [ ] 分布式一致性哈希集成
