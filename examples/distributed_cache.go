@@ -15,7 +15,6 @@ func main() {
 
 	// 尝试从快照恢复
 	var bf *bloom.BloomFilter
-	var err error
 
 	if _, err := os.Stat(snapshotFile); err == nil {
 		fmt.Println("1. 发现快照文件，正在恢复...")
