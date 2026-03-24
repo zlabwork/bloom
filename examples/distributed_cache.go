@@ -11,7 +11,7 @@ import (
 func main() {
 	const snapshotFile = "cache_bloom.bin"
 
-	fmt.Println("=== 分布式缓存 + 布隆过滤器持久化 ===\n")
+	fmt.Printf("=== 分布式缓存 + 布隆过滤器持久化 ===\n")
 
 	// 尝试从快照恢复
 	var bf *bloom.BloomFilter
@@ -26,7 +26,7 @@ func main() {
 			fmt.Printf("   ✅ 恢复成功，已加载 %d 个元素\n\n", bf.Count())
 		}
 	} else {
-		fmt.Println("1. 未发现快照，创建新过滤器...\n")
+		fmt.Printf("1. 未发现快照，创建新过滤器...\n")
 		bf = bloom.New(10000000, 0.001)
 	}
 

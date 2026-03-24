@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	fmt.Println("=== 布隆过滤器持久化示例 ===\n")
+	fmt.Println("=== 布隆过滤器持久化示例 ===")
 
 	// 1. 创建过滤器并添加数据
 	fmt.Println("1. 创建过滤器并添加100万个元素...")

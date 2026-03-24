@@ -53,7 +53,7 @@ func main() {
     bf.AddString("user:1002")
     
     // 查询
-    fmt.Println(bf.ContainsString("user:1001")) // true (一定存在)
+    fmt.Println(bf.ContainsString("user:1001")) // true (可能存在，当前测试数据一定存在)
     fmt.Println(bf.ContainsString("user:9999")) // false (一定不存在)
 }
 ```
