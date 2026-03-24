@@ -2,8 +2,8 @@ package main
 
 import (
 	"fmt"
+	"github.com/zlabwork/bloom-filter/pkg/bloom"
 	"os"
-	"github.com/colorful/bloom-filter-go/pkg/bloom"
 )
 
 func main() {

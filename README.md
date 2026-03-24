@@ -31,7 +31,7 @@
 ## 安装
 
 ```bash
-go get github.com/colorful/bloom-filter-go
+go get github.com/zlabwork/bloom-filter
 ```
 
 ## 快速开始
@@ -41,7 +41,7 @@ package main
 
 import (
     "fmt"
-    "github.com/colorful/bloom-filter-go/pkg/bloom"
+    "github.com/zlabwork/bloom-filter/pkg/bloom"
 )
 
 func main() {

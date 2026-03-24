@@ -2,25 +2,25 @@ package main
 
 import (
 	"fmt"
-	"github.com/colorful/bloom-filter-go/pkg/bloom"
+	"github.com/zlabwork/bloom-filter/pkg/bloom"
 	"time"
 )
 
 func main() {
 	// 测试不同规模的性能
 	testSizes := []uint{10000, 100000, 1000000, 10000000}
-	
+
 	for _, size := range testSizes {
 		fmt.Printf("\n=== 测试规模: %d 元素 ===\n", size)
 		bf := bloom.New(size, 0.01)
-		
+
 		// 添加性能测试
 		start := time.Now()
 		for i := uint(0); i < size; i++ {
 			bf.AddString(fmt.Sprintf("item:%d", i))
 		}
 		addDuration := time.Since(start)
-		
+
 		// 查询性能测试
 		start = time.Now()
 		hits := 0
@@ -30,7 +30,7 @@ func main() {
 			}
 		}
 		queryDuration := time.Since(start)
-		
+
 		// 误判率测试
 		falsePositives := 0
 		testCount := 10000
@@ -40,7 +40,7 @@ func main() {
 			}
 		}
 		actualFPR := float64(falsePositives) / float64(testCount)
-		
+
 		fmt.Printf("位数组大小: %d bits (%.2f MB)\n", bf.Size(), float64(bf.Size())/8/1024/1024)
 		fmt.Printf("哈希函数个数: %d\n", bf.HashNum())
 		fmt.Printf("添加耗时: %v (%.0f ops/s)\n", addDuration, float64(size)/addDuration.Seconds())

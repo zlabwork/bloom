@@ -3,7 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"github.com/colorful/bloom-filter-go/pkg/bloom"
+	"github.com/zlabwork/bloom-filter/pkg/bloom"
 	"os"
 	"strings"
 )
@@ -11,25 +11,25 @@ import (
 // URL去重示例：爬虫场景
 func main() {
 	bf := bloom.New(10000000, 0.001) // 1000万URL，0.1%误判率
-	
+
 	fmt.Println("=== URL 去重工具 ===")
 	fmt.Println("输入 URL (每行一个，输入 'quit' 退出):")
-	
+
 	scanner := bufio.NewScanner(os.Stdin)
 	processedCount := 0
 	duplicateCount := 0
-	
+
 	for scanner.Scan() {
 		url := strings.TrimSpace(scanner.Text())
-		
+
 		if url == "quit" {
 			break
 		}
-		
+
 		if url == "" {
 			continue
 		}
-		
+
 		// 检查是否已访问
 		if bf.ContainsString(url) {
 			fmt.Printf("❌ 重复: %s\n", url)
@@ -40,7 +40,7 @@ func main() {
 			processedCount++
 		}
 	}
-	
+
 	fmt.Println("\n=== 统计 ===")
 	fmt.Printf("处理URL数: %d\n", processedCount)
 	fmt.Printf("重复URL数: %d\n", duplicateCount)

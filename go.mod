@@ -1,4 +1,4 @@
-module github.com/colorful/bloom-filter-go
+module github.com/zlabwork/bloom-filter
 
 go 1.19
 

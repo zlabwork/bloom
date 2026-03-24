@@ -2,9 +2,9 @@ package main
 
 import (
 	"fmt"
+	"github.com/zlabwork/bloom-filter/pkg/bloom"
 	"os"
 	"time"
-	"github.com/colorful/bloom-filter-go/pkg/bloom"
 )
 
 // 模拟分布式缓存场景：定期持久化，程序重启后恢复
