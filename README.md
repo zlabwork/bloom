@@ -414,3 +414,4 @@ MIT License
 - [Bloom Filter - Wikipedia](https://en.wikipedia.org/wiki/Bloom_filter)
 - [Space/Time Trade-offs in Hash Coding with Allowable Errors (原论文)](https://dl.acm.org/doi/10.1145/362686.362692)
 - [MurmurHash](https://github.com/aappleby/smhasher)
+- [Bloom Filter Calculator](https://krisives.github.io/bloom-calculator/)
