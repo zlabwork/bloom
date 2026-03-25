@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/zlabwork/bloom-filter/pkg/bloom"
+	"github.com/zlabwork/bloom"
 	"os"
 	"time"
 )

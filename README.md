@@ -31,7 +31,7 @@
 ## 安装
 
 ```bash
-go get github.com/zlabwork/bloom-filter
+go get github.com/zlabwork/bloom
 ```
 
 ## 快速开始
@@ -41,7 +41,7 @@ package main
 
 import (
     "fmt"
-    "github.com/zlabwork/bloom-filter/pkg/bloom"
+    "github.com/zlabwork/bloom"
 )
 
 func main() {

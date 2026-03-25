@@ -1,4 +1,4 @@
-module github.com/zlabwork/bloom-filter
+module github.com/zlabwork/bloom
 
 go 1.19
 

@@ -11,11 +11,11 @@ import (
 
 // BloomFilter 布隆过滤器实现
 type BloomFilter struct {
-	bitset   []bool      // 位数组
-	size     uint        // 位数组大小
-	hashNum  uint        // 哈希函数个数
-	count    uint        // 已添加元素数量
-	mu       sync.RWMutex
+	bitset  []bool // 位数组
+	size    uint   // 位数组大小
+	hashNum uint   // 哈希函数个数
+	count   uint   // 已添加元素数量
+	mu      sync.RWMutex
 }
 
 // New 创建新的布隆过滤器
@@ -24,7 +24,7 @@ type BloomFilter struct {
 func New(n uint, p float64) *BloomFilter {
 	size := optimalSize(n, p)
 	hashNum := optimalHashNum(size, n)
-	
+
 	return &BloomFilter{
 		bitset:  make([]bool, size),
 		size:    size,
@@ -47,7 +47,7 @@ func NewWithParams(size, hashNum uint) *BloomFilter {
 func (bf *BloomFilter) Add(data []byte) {
 	bf.mu.Lock()
 	defer bf.mu.Unlock()
-	
+
 	hashes := bf.getHashes(data)
 	for _, h := range hashes {
 		bf.bitset[h%bf.size] = true
@@ -61,7 +61,7 @@ func (bf *BloomFilter) Add(data []byte) {
 func (bf *BloomFilter) Contains(data []byte) bool {
 	bf.mu.RLock()
 	defer bf.mu.RUnlock()
-	
+
 	hashes := bf.getHashes(data)
 	for _, h := range hashes {
 		if !bf.bitset[h%bf.size] {
@@ -102,16 +102,16 @@ func (bf *BloomFilter) HashNum() uint {
 func (bf *BloomFilter) FalsePositiveRate() float64 {
 	bf.mu.RLock()
 	defer bf.mu.RUnlock()
-	
+
 	if bf.count == 0 {
 		return 0
 	}
-	
+
 	// p = (1 - e^(-k*n/m))^k
 	k := float64(bf.hashNum)
 	n := float64(bf.count)
 	m := float64(bf.size)
-	
+
 	return math.Pow(1-math.Exp(-k*n/m), k)
 }
 
@@ -119,7 +119,7 @@ func (bf *BloomFilter) FalsePositiveRate() float64 {
 func (bf *BloomFilter) Clear() {
 	bf.mu.Lock()
 	defer bf.mu.Unlock()
-	
+
 	bf.bitset = make([]bool, bf.size)
 	bf.count = 0
 }
@@ -128,7 +128,7 @@ func (bf *BloomFilter) Clear() {
 func (bf *BloomFilter) getHashes(data []byte) []uint {
 	h1 := hash64(data, fnv.New64())
 	h2 := hash64(data, murmur3.New64())
-	
+
 	hashes := make([]uint, bf.hashNum)
 	for i := uint(0); i < bf.hashNum; i++ {
 		// gi(x) = h1(x) + i * h2(x)
