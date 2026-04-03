@@ -2,6 +2,7 @@ package bloom
 
 import (
 	"math"
+	"runtime"
 	"sync"
 
 	"github.com/spaolacci/murmur3"
@@ -53,6 +54,20 @@ func fastFNV64(data []byte) uint64 {
 	return hash
 }
 
+// containsInternal 核心检查逻辑（无锁，由调用方保证并发安全）
+func (bf *BloomFilter) containsInternal(data []byte) bool {
+	h1 := fastFNV64(data)
+	h2 := murmur3.Sum64(data)
+
+	for i := uint(0); i < bf.hashNum; i++ {
+		h := uint(h1+uint64(i)*h2) % bf.size
+		if (bf.bitset[h/64] & (1 << (h % 64))) == 0 {
+			return false // 短路逻辑：只要有一位为0，一定不存在
+		}
+	}
+	return true
+}
+
 // Add 添加元素
 func (bf *BloomFilter) Add(data []byte) {
 	bf.mu.Lock()
@@ -62,7 +77,7 @@ func (bf *BloomFilter) Add(data []byte) {
 	h2 := murmur3.Sum64(data)
 
 	for i := uint(0); i < bf.hashNum; i++ {
-		h := uint(h1 + uint64(i)*h2) % bf.size
+		h := uint(h1+uint64(i)*h2) % bf.size
 		bf.bitset[h/64] |= (1 << (h % 64))
 	}
 	bf.count++
@@ -78,7 +93,7 @@ func (bf *BloomFilter) AddBatch(items [][]byte) {
 		h2 := murmur3.Sum64(data)
 
 		for i := uint(0); i < bf.hashNum; i++ {
-			h := uint(h1 + uint64(i)*h2) % bf.size
+			h := uint(h1+uint64(i)*h2) % bf.size
 			bf.bitset[h/64] |= (1 << (h % 64))
 		}
 		bf.count++
@@ -91,39 +106,52 @@ func (bf *BloomFilter) AddBatch(items [][]byte) {
 func (bf *BloomFilter) Contains(data []byte) bool {
 	bf.mu.RLock()
 	defer bf.mu.RUnlock()
-
-	h1 := fastFNV64(data)
-	h2 := murmur3.Sum64(data)
-
-	for i := uint(0); i < bf.hashNum; i++ {
-		h := uint(h1 + uint64(i)*h2) % bf.size
-		if (bf.bitset[h/64] & (1 << (h % 64))) == 0 {
-			return false // 短路逻辑：只要有一位为0，一定不存在
-		}
-	}
-	return true
+	return bf.containsInternal(data)
 }
 
-// ContainsBatch 批量检查元素是否存在（核心优化：一次锁 + 短路逻辑 + 无分配）
+// ContainsBatch 批量检查元素是否存在（并发分片计算）
 func (bf *BloomFilter) ContainsBatch(items [][]byte) []bool {
 	bf.mu.RLock()
 	defer bf.mu.RUnlock()
 
-	results := make([]bool, len(items))
-	for i, data := range items {
-		h1 := fastFNV64(data)
-		h2 := murmur3.Sum64(data)
-
-		exists := true
-		for j := uint(0); j < bf.hashNum; j++ {
-			h := uint(h1 + uint64(j)*h2) % bf.size
-			if (bf.bitset[h/64] & (1 << (h % 64))) == 0 {
-				exists = false
-				break
-			}
-		}
-		results[i] = exists
+	total := len(items)
+	results := make([]bool, total)
+	if total == 0 {
+		return results
 	}
+
+	numCPU := runtime.NumCPU()
+	// 数据量较小或只有单核时，直接串行计算避免协程调度开销
+	if total < 1000 || numCPU <= 1 {
+		for i, data := range items {
+			results[i] = bf.containsInternal(data)
+		}
+		return results
+	}
+
+	var wg sync.WaitGroup
+	chunkSize := (total + numCPU - 1) / numCPU
+
+	for i := 0; i < numCPU; i++ {
+		start := i * chunkSize
+		if start >= total {
+			break
+		}
+		end := start + chunkSize
+		if end > total {
+			end = total
+		}
+
+		wg.Add(1)
+		go func(start, end int) {
+			defer wg.Done()
+			for j := start; j < end; j++ {
+				results[j] = bf.containsInternal(items[j])
+			}
+		}(start, end)
+	}
+	wg.Wait()
+
 	return results
 }
 
@@ -137,27 +165,48 @@ func (bf *BloomFilter) ContainsString(s string) bool {
 	return bf.Contains([]byte(s))
 }
 
-// ContainsStringBatch 批量检查字符串是否存在
+// ContainsStringBatch 批量检查字符串是否存在（并发分片计算）
 func (bf *BloomFilter) ContainsStringBatch(items []string) []bool {
 	bf.mu.RLock()
 	defer bf.mu.RUnlock()
 
-	results := make([]bool, len(items))
-	for i, s := range items {
-		data := []byte(s) // string 到 []byte 的转换编译器会做部分优化
-		h1 := fastFNV64(data)
-		h2 := murmur3.Sum64(data)
-
-		exists := true
-		for j := uint(0); j < bf.hashNum; j++ {
-			h := uint(h1 + uint64(j)*h2) % bf.size
-			if (bf.bitset[h/64] & (1 << (h % 64))) == 0 {
-				exists = false
-				break
-			}
-		}
-		results[i] = exists
+	total := len(items)
+	results := make([]bool, total)
+	if total == 0 {
+		return results
 	}
+
+	numCPU := runtime.NumCPU()
+	if total < 1000 || numCPU <= 1 {
+		for i, s := range items {
+			results[i] = bf.containsInternal([]byte(s))
+		}
+		return results
+	}
+
+	var wg sync.WaitGroup
+	chunkSize := (total + numCPU - 1) / numCPU
+
+	for i := 0; i < numCPU; i++ {
+		start := i * chunkSize
+		if start >= total {
+			break
+		}
+		end := start + chunkSize
+		if end > total {
+			end = total
+		}
+
+		wg.Add(1)
+		go func(start, end int) {
+			defer wg.Done()
+			for j := start; j < end; j++ {
+				results[j] = bf.containsInternal([]byte(items[j]))
+			}
+		}(start, end)
+	}
+	wg.Wait()
+
 	return results
 }
 

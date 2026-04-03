@@ -197,11 +197,11 @@ func LoadJSON(filepath string) (*BloomFilter, error) {
 func packBitset(bitset []uint64, size uint) []byte {
 	byteSize := (size + 7) / 8
 	bytes := make([]byte, len(bitset)*8)
-	
+
 	for i, word := range bitset {
 		binary.LittleEndian.PutUint64(bytes[i*8:], word)
 	}
-	
+
 	// 只返回实际需要的字节，兼容之前的长度格式
 	return bytes[:byteSize]
 }
@@ -210,14 +210,14 @@ func packBitset(bitset []uint64, size uint) []byte {
 func unpackBitset(data []byte, size uint) []uint64 {
 	numWords := (size + 63) / 64
 	bitset := make([]uint64, numWords)
-	
+
 	// pad data 到 8 的倍数，防止 LittleEndian 越界读取
 	padded := make([]byte, numWords*8)
 	copy(padded, data)
-	
+
 	for i := uint(0); i < numWords; i++ {
 		bitset[i] = binary.LittleEndian.Uint64(padded[i*8:])
 	}
-	
+
 	return bitset
 }
