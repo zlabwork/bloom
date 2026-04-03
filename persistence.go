@@ -54,7 +54,7 @@ func (bf *BloomFilter) Save(filepath string) error {
 	}
 
 	// 写入位数组（按字节打包）
-	bytes := packBitset(bf.bitset)
+	bytes := packBitset(bf.bitset, bf.size)
 	if _, err := file.Write(bytes); err != nil {
 		return fmt.Errorf("写入位数组失败: %w", err)
 	}
@@ -116,6 +116,15 @@ func (bf *BloomFilter) SaveJSON(filepath string) error {
 	bf.mu.RLock()
 	defer bf.mu.RUnlock()
 
+	// For JSON saving, convert []uint64 to []bool to maintain backwards compatibility
+	// or modify JSON schema? Usually SaveJSON is for debugging, we can maintain the []bool struct
+	boolBitset := make([]bool, bf.size)
+	for i := uint(0); i < bf.size; i++ {
+		if (bf.bitset[i/64] & (1 << (i % 64))) != 0 {
+			boolBitset[i] = true
+		}
+	}
+
 	data := struct {
 		Metadata
 		Bitset []bool `json:"bitset"`
@@ -126,7 +135,7 @@ func (bf *BloomFilter) SaveJSON(filepath string) error {
 			Count:   bf.count,
 			Version: currentVersion,
 		},
-		Bitset: bf.bitset,
+		Bitset: boolBitset,
 	}
 
 	file, err := os.Create(filepath)
@@ -166,8 +175,16 @@ func LoadJSON(filepath string) (*BloomFilter, error) {
 		return nil, fmt.Errorf("不支持的版本: %d", data.Version)
 	}
 
+	numWords := (data.Size + 63) / 64
+	bitset := make([]uint64, numWords)
+	for i, b := range data.Bitset {
+		if b {
+			bitset[i/64] |= (1 << (i % 64))
+		}
+	}
+
 	bf := &BloomFilter{
-		bitset:  data.Bitset,
+		bitset:  bitset,
 		size:    data.Size,
 		hashNum: data.HashNum,
 		count:   data.Count,
@@ -176,34 +193,31 @@ func LoadJSON(filepath string) (*BloomFilter, error) {
 	return bf, nil
 }
 
-// packBitset 将 bool 数组打包为字节数组（每8个bit一个字节）
-func packBitset(bitset []bool) []byte {
-	size := len(bitset)
+// packBitset 将 uint64 数组打包为字节数组
+func packBitset(bitset []uint64, size uint) []byte {
 	byteSize := (size + 7) / 8
-	bytes := make([]byte, byteSize)
-
-	for i, bit := range bitset {
-		if bit {
-			byteIndex := i / 8
-			bitIndex := uint(i % 8)
-			bytes[byteIndex] |= 1 << bitIndex
-		}
+	bytes := make([]byte, len(bitset)*8)
+	
+	for i, word := range bitset {
+		binary.LittleEndian.PutUint64(bytes[i*8:], word)
 	}
-
-	return bytes
+	
+	// 只返回实际需要的字节，兼容之前的长度格式
+	return bytes[:byteSize]
 }
 
-// unpackBitset 将字节数组解包为 bool 数组
-func unpackBitset(bytes []byte, size uint) []bool {
-	bitset := make([]bool, size)
-
-	for i := uint(0); i < size; i++ {
-		byteIndex := i / 8
-		bitIndex := i % 8
-		if byteIndex < uint(len(bytes)) {
-			bitset[i] = (bytes[byteIndex] & (1 << bitIndex)) != 0
-		}
+// unpackBitset 将字节数组解包为 uint64 数组
+func unpackBitset(data []byte, size uint) []uint64 {
+	numWords := (size + 63) / 64
+	bitset := make([]uint64, numWords)
+	
+	// pad data 到 8 的倍数，防止 LittleEndian 越界读取
+	padded := make([]byte, numWords*8)
+	copy(padded, data)
+	
+	for i := uint(0); i < numWords; i++ {
+		bitset[i] = binary.LittleEndian.Uint64(padded[i*8:])
 	}
-
+	
 	return bitset
 }
