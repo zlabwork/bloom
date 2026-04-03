@@ -47,6 +47,20 @@ func main() {
 		fmt.Printf("%s: %v\n", data, exists)
 	}
 
+	// 批量查询已存在元素
+	fmt.Println("\n=== 批量查询已存在元素 ===")
+	batchResults := bf.ContainsStringBatch(testData)
+	for i, exist := range batchResults {
+		fmt.Printf("%d: %v\n", i, exist)
+	}
+
+	// 批量查询不存在的元素
+	fmt.Println("\n=== 批量查询不存在的元素 ===")
+	batchResults = bf.ContainsStringBatch(nonExistent)
+	for i, exist := range batchResults {
+		fmt.Printf("%d: %v\n", i, exist)
+	}
+
 	// 统计信息
 	fmt.Println("\n=== 统计信息 ===")
 	fmt.Printf("已添加元素数: %d\n", bf.Count())
